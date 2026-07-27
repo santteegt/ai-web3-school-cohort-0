@@ -166,7 +166,9 @@
     "agent-handoff",
     "model-choice",
     "retry-fallback",
-    "benchmark"
+    "benchmark",
+    "regression-testing",
+    "stake"
   ],
   "reset_at": "2026-06-01T23:05:03.000Z"
 }
