@@ -1,5 +1,6 @@
 {
   "covered": [
+    "acceptance",
     "defi-lending",
     "ai-agent",
     "instruction",
@@ -168,7 +169,15 @@
     "retry-fallback",
     "benchmark",
     "regression-testing",
-    "stake"
+    "stake",
+    "hardhat",
+    "registry",
+    "permission-isolation",
+    "openai-agents-sdk",
+    "hermes",
+    "data-feed",
+    "gas",
+    "liquidity"
   ],
   "reset_at": "2026-06-01T23:05:03.000Z"
 }
