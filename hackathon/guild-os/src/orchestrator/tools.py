@@ -20,7 +20,7 @@ from src.shared import erc8004, guild_context
 
 logger = logging.getLogger(__name__)
 
-ASSETS_DIR = Path(__file__).parent.parent.parent.parent / "assets"
+ASSETS_DIR = Path(__file__).parent.parent.parent / "assets"
 
 # task/send deliverable_format values — specs/20-api-contracts.md §3
 _VALID_DELIVERABLE_FORMATS = {"zip+hash", "github_commit"}

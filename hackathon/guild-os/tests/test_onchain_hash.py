@@ -18,6 +18,22 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 # ---------------------------------------------------------------------------
+# Log path resolution
+# ---------------------------------------------------------------------------
+
+class TestSubmissionsLogPathResolution:
+    def test_submissions_log_path_resolves_to_guild_os_root(self):
+        """Regression: an earlier version used one extra `.parent` and
+        resolved this one directory above guild-os root, silently writing
+        submissions/tx_hashes.md outside the repo."""
+        from src.shared.onchain_hash import SUBMISSIONS_LOG_PATH
+
+        assert SUBMISSIONS_LOG_PATH == (
+            Path(__file__).parent.parent / "submissions" / "tx_hashes.md"
+        )
+
+
+# ---------------------------------------------------------------------------
 # SHA-256 hash computation (Validation 5.1 + 5.2)
 # ---------------------------------------------------------------------------
 

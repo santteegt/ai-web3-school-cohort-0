@@ -62,21 +62,55 @@ class TestContractAddress:
 
 class TestRpcUrl:
     def test_injects_alchemy_api_key(self, monkeypatch):
+        monkeypatch.delenv("RPC_URL", raising=False)
         monkeypatch.setenv("ALCHEMY_API_KEY", "test-key-123")
         url = network_config.get_rpc_url(chain_id="8453")
         assert url == "https://base-mainnet.g.alchemy.com/v2/test-key-123"
 
     def test_raises_without_api_key(self, monkeypatch):
+        monkeypatch.delenv("RPC_URL", raising=False)
         monkeypatch.delenv("ALCHEMY_API_KEY", raising=False)
         with pytest.raises(RuntimeError):
             network_config.get_rpc_url(chain_id="8453")
 
     def test_different_subdomain_per_network(self, monkeypatch):
+        monkeypatch.delenv("RPC_URL", raising=False)
         monkeypatch.setenv("ALCHEMY_API_KEY", "k")
         base_url = network_config.get_rpc_url(chain_id="8453")
         sepolia_url = network_config.get_rpc_url(chain_id="84532")
         assert "base-mainnet" in base_url
         assert "base-sepolia" in sepolia_url
+
+    def test_rpc_url_override_wins_without_alchemy_key(self, monkeypatch):
+        """RPC_URL alone is sufficient — no ALCHEMY_API_KEY needed."""
+        monkeypatch.setenv("RPC_URL", "https://custom-rpc.example/v2/xyz")
+        monkeypatch.delenv("ALCHEMY_API_KEY", raising=False)
+        url = network_config.get_rpc_url(chain_id="8453")
+        assert url == "https://custom-rpc.example/v2/xyz"
+
+    def test_rpc_url_override_beats_template_when_both_set(self, monkeypatch):
+        monkeypatch.setenv("RPC_URL", "https://custom-rpc.example/v2/xyz")
+        monkeypatch.setenv("ALCHEMY_API_KEY", "test-key-123")
+        url = network_config.get_rpc_url(chain_id="8453")
+        assert url == "https://custom-rpc.example/v2/xyz"
+
+    def test_rpc_url_override_validates_chain_id(self, monkeypatch):
+        """RPC_URL doesn't bypass the unknown-chain-id guard."""
+        monkeypatch.setenv("RPC_URL", "https://custom-rpc.example/v2/xyz")
+        with pytest.raises(network_config.UnknownChainIdError):
+            network_config.get_rpc_url(chain_id="999999")
+
+    def test_warns_when_rpc_url_set_on_non_default_chain(self, monkeypatch, caplog):
+        monkeypatch.setenv("RPC_URL", "https://custom-rpc.example/v2/xyz")
+        with caplog.at_level("WARNING"):
+            network_config.get_rpc_url(chain_id="84532")
+        assert any("RPC_URL" in record.message for record in caplog.records)
+
+    def test_no_warning_when_rpc_url_set_on_default_chain(self, monkeypatch, caplog):
+        monkeypatch.setenv("RPC_URL", "https://custom-rpc.example/v2/xyz")
+        with caplog.at_level("WARNING"):
+            network_config.get_rpc_url(chain_id="8453")
+        assert caplog.records == []
 
 
 class TestExplorerUrls:

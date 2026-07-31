@@ -1,16 +1,21 @@
-"""Tests for GuildTools — thin, agent-agnostic wrappers over ERC8004.
+"""Tests for GuildTools — thin, agent-agnostic wrappers over ERC8004, plus
+the GuildToolsServer MCP-level bootstrap prompt.
 
-These confirm correct delegation only (identity_register() delegates to
-erc8004.register_agent() with all fields passed through; identity_read_profile()
-is a passthrough) — the underlying ERC8004 logic (schema building, the
-setAgentURI backfill, idempotency) is covered in test_erc8004.py.
+The GuildTools* classes confirm correct delegation only (identity_register()
+delegates to erc8004.register_agent() with all fields passed through;
+identity_read_profile() is a passthrough) — the underlying ERC8004 logic
+(schema building, the setAgentURI backfill, idempotency) is covered in
+test_erc8004.py. TestBootstrapAgentPrompt covers src/guild/server.py's
+bootstrap_agent_prompt prompt (registration + role-branched content).
 """
 
 from __future__ import annotations
 
 import asyncio
 
+import pytest
 from src.guild import tools as guild_tools
+from src.guild.server import bootstrap_agent_prompt, mcp
 
 
 class TestIdentityRegister:
@@ -76,3 +81,36 @@ class TestIdentityReadProfile:
 
         assert calls == [7]
         assert result == {"agent_id": 7, "name": "Specialist Agent"}
+
+
+class TestBootstrapAgentPrompt:
+    """src/guild/server.py's bootstrap_agent_prompt MCP prompt."""
+
+    @pytest.mark.asyncio
+    async def test_prompt_is_registered(self):
+        prompts = await mcp.list_prompts()
+        names = [p.name for p in prompts]
+        assert "bootstrap_agent_prompt" in names
+
+    def test_orchestrator_role_renders(self):
+        text = bootstrap_agent_prompt(role="orchestrator")
+        assert "orchestrator_mcp" in text
+        assert "guildtools_mcp" in text
+        assert "moloch-agent-mcp" in text
+        assert "cobo-agentic-wallet" in text
+        assert "guildos-ops" in text
+        assert "references/orchestrator.md" in text
+        assert "moloch-agent" in text  # governance default mentioned
+
+    def test_specialist_role_renders(self):
+        text = bootstrap_agent_prompt(role="specialist")
+        assert "guildtools_mcp" in text
+        assert "moloch-agent-mcp" in text
+        assert "references/specialist.md" in text
+        # Specialist has no MCP server of its own beyond guildtools_mcp —
+        # orchestrator_mcp must not appear as an "available to you" server.
+        assert "orchestrator_mcp" not in text
+
+    def test_invalid_role_raises(self):
+        with pytest.raises(ValueError, match="orchestrator.*specialist|specialist.*orchestrator"):
+            bootstrap_agent_prompt(role="not-a-real-role")

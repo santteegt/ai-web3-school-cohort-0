@@ -13,14 +13,14 @@ You are building **GuildOS**, a Python multi-service application that coordinate
 | `skills/stylebook/SKILL.md` | Before writing a docstring, error message, log line, or comment — the judgment-level stylebook `ruff` can't check |
 | `config/networks.json` | Before touching any contract address, RPC URL, or explorer link — these are network-specific, not env vars |
 | `guild_context.json` | Current guild state (mock store — one JSON file per session) |
-| `scripts/agent-manifest.json` | Before adding, removing, or retargeting an MCP server, skill, or CLI dependency for the Orchestrator/Specialist bootstrap script (`scripts/setup-agent-profile.sh`) |
+| `skills/guildos-ops/scripts/agent-manifest.json` | Before adding, removing, or retargeting an MCP server, skill, or CLI dependency for the Orchestrator/Specialist bootstrap script (`skills/guildos-ops/scripts/setup-agent-profile.sh`) |
 | `docs/*.md` | **Deprecated, historical only** — kept for provenance; do not treat as current. Exception: `docs/VALIDATION_PLAN.md` §11 (hackathon submission requirements) is still live — see [#17](https://github.com/santteegt/ai-web3-school-cohort-0/issues/17) |
 
 ## Component Map — Use These Names, Never Invent New Ones
 
 | Component | Location | What It Does |
 |-----------|----------|--------------|
-| `OrchestratorServer` | `src/orchestrator/server.py` | MCP server entry point; registers all tools |
+| `OrchestratorServer` | `src/orchestrator/server.py` | MCP server entry point (registered as `orchestrator_mcp` — matches its external registration key in `skills/guildos-ops/scripts/agent-manifest.json` so internal and external names never diverge); registers all tools |
 | `OrchestratorA2AServer` | `src/orchestrator/a2a_server.py` | A2A HTTP server (port 10000); receives proactive `task/delivered` and `feedback/request` from the Specialist |
 | `OrchestratorTools` | `src/orchestrator/tools.py` | 9 tools: `guild_launch`, `talent_query`, `task_invite`, `task_delegate`, `deliverable_review`, `payment_propose`, `settle`, `reputation_propose`, `reputation_write` |
 | `SpecialistAgent` | `src/specialist/agent.py` | A2A server (port 10001); receives task messages; delegates `task/send` to the harness work engine; returns WORKING immediately |
@@ -28,7 +28,7 @@ You are building **GuildOS**, a Python multi-service application that coordinate
 | `A2AClient` | `src/shared/a2a.py` | Orchestrator's outbound A2A client; sends `task/invite`, `task/send`, `task/accepted`; receives `task/quote`. Shared utilities (`_build_message`, `_extract_response`) reused by `SpecialistA2AClient` |
 | `EASClient` | `src/shared/eas.py` | `attest()` and `get_attestation()` — Specialist creates EAS delivery attestation; UID embedded in A2A `task/delivered` |
 | `ERC8004` | `src/shared/erc8004.py` | `register()`, `read_profile()`, `build_registration_uri()`, `update_registration_uri()`, and `giveFeedback()` — caller constraint: NOT the agent's own wallet (guild contract via proposal execution) |
-| `GuildToolsServer` | `src/guild/server.py` | Shared MCP server (stdio); tools `guildtools_identity_register` / `guildtools_identity_read_profile` — any guild agent runs its own local instance with its own `AGENT_WALLET_*` env, never a shared process |
+| `GuildToolsServer` | `src/guild/server.py` | Shared MCP server (stdio, registered as `guildtools_mcp`); tools `guildtools_identity_register` / `guildtools_identity_read_profile`, prompt `bootstrap_agent_prompt` (role-specific onboarding) — any guild agent runs its own local instance with its own `AGENT_WALLET_*` env, never a shared process |
 | `AgentFightClub` | `src/shared/agentfightclub.py` | `launch`, `commit`, `propose`, `vote`, `settle` — ClawBank API or DAOhaus SDK fallback |
 | `WalletProvider` | `src/shared/wallet.py` | Provider-agnostic signing + Pact scoping (CAW default; ZeroDev/Turnkey swappable); scopes DAO calls + caps tribute; no EOA fallback |
 | `NetworkConfig` | `src/shared/network_config.py` | Loads `config/networks.json` for the active `CHAIN_ID`; the only path to a contract address, RPC URL, or explorer link |
@@ -37,15 +37,21 @@ You are building **GuildOS**, a Python multi-service application that coordinate
 
 ## Multi-Harness Bootstrap Script
 
-`scripts/setup-agent-profile.sh` bootstraps an Orchestrator or Specialist
-instance into a clean working directory, wired into whichever harness
-(Claude Code, Hermes Agent, or OpenClaw) is already running there — MCP
-server registration, skill installs, and dependency setup, driven entirely
-by `scripts/agent-manifest.json`. Full usage: [`README.md`](README.md)
+`skills/guildos-ops/scripts/setup-agent-profile.sh` bootstraps an
+Orchestrator or Specialist instance into a clean working directory, wired
+into whichever harness (Claude Code, Hermes Agent, or OpenClaw) is already
+running there — MCP server registration, skill installs, and dependency
+setup, driven entirely by
+`skills/guildos-ops/scripts/agent-manifest.json`. It ships as the
+`guildos-ops` skill (`skills/guildos-ops/SKILL.md`), so it can be installed
+standalone into any working directory via `npx skills add`, not just run
+from this checkout — see `resolve_source_repo()` in
+`skills/guildos-ops/scripts/lib/common.sh` for how it locates a guild-os
+checkout to copy modules from either way. Full usage: [`README.md`](README.md)
 "Bootstrap a Clean Agent Instance". It installs what's already built
-(MCP + A2A servers) — it does **not** build the harness work engine (Phase
-1b, issues #40/#10). When adding a new MCP server, skill, or profile file,
-edit the manifest — never hardcode a new component into the script itself.
+(MCP + A2A servers) — it does **not** build the harness work engine. When
+adding a new MCP server, skill, or profile file, edit the manifest — never
+hardcode a new component into the script itself.
 
 ## Spec-Driven Development — Issue Templates
 
