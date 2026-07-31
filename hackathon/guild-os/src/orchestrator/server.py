@@ -3,7 +3,7 @@
 Exposes 7 tools over stdio to drive the GuildOS coordination
 loop. Run: python -m src.orchestrator.server
 
-Server name: guildos_mcp  (follows the {service}_mcp convention)
+Server name: orchestrator_mcp
 Transport:   stdio (JSON-RPC 2.0) — specs/10-technical-design.md §12
 
 Tools (all prefixed guildos_ to avoid collisions with other MCP servers):
@@ -122,7 +122,7 @@ class DeliveryRecord(BaseModel):
 # Server
 # ---------------------------------------------------------------------------
 
-mcp = FastMCP("guildos_mcp")
+mcp = FastMCP("orchestrator_mcp")
 
 
 def _handle_errors(func):

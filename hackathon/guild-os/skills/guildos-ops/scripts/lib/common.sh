@@ -6,15 +6,160 @@
 
 DRY_RUN="${DRY_RUN:-false}"
 
+# ─── Source-repo resolution ───────────────────────────────────────────────────
+# This script now lives inside skills/guildos-ops/scripts/, which travels
+# with the guildos-ops skill — including into a working directory it was
+# installed into via `npx skills add`, where there is no guild-os checkout
+# relative to this file anymore. resolve_source_repo() finds the guild-os
+# checkout to copy modules FROM, trying in order:
+#   1. an explicit --source-repo
+#   2. (the common case, running from inside guild-os itself) walking up
+#      from SCRIPT_DIR looking for a directory containing both
+#      pyproject.toml and src/guild/ — guild-os's own root marker, chosen
+#      because neither file alone is a reliable signal (lots of repos have
+#      a pyproject.toml) but the pair is
+#   3. downloading hackathon/guild-os from GitHub into a local cache (see
+#      fetch_source_repo_cache() below) — for a standalone install with no
+#      local checkout anywhere nearby
+GUILD_OS_REPO_TARBALL_URL="https://codeload.github.com/santteegt/ai-web3-school-cohort-0/tar.gz/refs/heads/main"
+GUILD_OS_REPO_TARBALL_SUBDIR="ai-web3-school-cohort-0-main/hackathon/guild-os"
+GUILD_OS_SOURCE_CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/guildos-ops/guild-os-source"
+REFRESH_SOURCE_CACHE="${REFRESH_SOURCE_CACHE:-false}"
+
+_is_guild_os_checkout() {
+  [[ -f "$1/pyproject.toml" && -d "$1/src/guild" ]]
+}
+
+# Downloads a GitHub tarball and extracts just the hackathon/guild-os
+# subtree into $1 — not a `git clone` (even a sparse one): this script has
+# never required `git` as a prerequisite, a sparse/partial clone still needs
+# a git-version floor (2.25+) with its own fallback matrix, and since this
+# cache is read-only afterwards (resolve_source_repo() never writes back to
+# it), losing .git history costs nothing — refreshing just means
+# re-downloading. `tar --strip-components` works identically on GNU tar and
+# macOS's bundled bsdtar, so this needs no GNU-only tooling. Deliberately
+# NOT run through run()/run_in_dir()'s </dev/null redirection — that
+# protects against a command reading this script's own inherited stdin
+# (npx skills add's TUI in the confirmed skills-loop bug), but here stdin
+# must stay wired from curl into tar, or the pipeline breaks. The dry-run
+# echo below goes to stderr, not stdout — this function is always called
+# from inside fetch_source_repo_cache(), whose own stdout is captured via
+# $(...) by resolve_source_repo() to get the resolved path; anything else
+# written to stdout here would silently corrupt that captured value.
+_download_and_extract_source_repo() {
+  local dest="$1"
+  if [[ "$DRY_RUN" == true ]]; then
+    echo "+ curl -fsSL '$GUILD_OS_REPO_TARBALL_URL' | tar -xz -C '$dest' --strip-components=3 '$GUILD_OS_REPO_TARBALL_SUBDIR'" >&2
+    return 0
+  fi
+  curl -fsSL "$GUILD_OS_REPO_TARBALL_URL" \
+    | tar -xz -C "$dest" --strip-components=3 "$GUILD_OS_REPO_TARBALL_SUBDIR"
+}
+
+# Third fallback for resolve_source_repo(): reuse a previously-downloaded
+# cache, or ask before fetching a fresh one. Never fetches silently — this
+# script has no other unattended network action either (the caw/moloch-agent
+# CLI installers were deliberately moved to skill onboarding flows instead
+# of a curl|bash this script runs itself; same posture here). Echoes the
+# resolved path on success, prints nothing to stdout and returns non-zero on
+# any failure (missing confirmation, network failure, bad archive) so the
+# caller falls through to the existing --source-repo error message.
+fetch_source_repo_cache() {
+  if [[ "$REFRESH_SOURCE_CACHE" == true ]]; then
+    run rm -rf "$GUILD_OS_SOURCE_CACHE_DIR" 1>&2
+  fi
+
+  if _is_guild_os_checkout "$GUILD_OS_SOURCE_CACHE_DIR"; then
+    echo "$GUILD_OS_SOURCE_CACHE_DIR"
+    return 0
+  fi
+
+  echo "No local guild-os checkout found and no --source-repo given." >&2
+  if [[ "$DRY_RUN" != true ]]; then
+    confirm "Download hackathon/guild-os from github.com/santteegt/ai-web3-school-cohort-0 into $GUILD_OS_SOURCE_CACHE_DIR?" || return 1
+  fi
+
+  require_cli curl "https://curl.se — should already be present on macOS/Linux"
+  require_cli tar "should already be present on macOS/Linux"
+
+  run rm -rf "$GUILD_OS_SOURCE_CACHE_DIR" 1>&2
+  run mkdir -p "$GUILD_OS_SOURCE_CACHE_DIR" 1>&2
+  _download_and_extract_source_repo "$GUILD_OS_SOURCE_CACHE_DIR" || return 1
+
+  if [[ "$DRY_RUN" == true ]]; then
+    echo "$GUILD_OS_SOURCE_CACHE_DIR"
+    return 0
+  fi
+
+  if _is_guild_os_checkout "$GUILD_OS_SOURCE_CACHE_DIR"; then
+    echo "$GUILD_OS_SOURCE_CACHE_DIR"
+    return 0
+  fi
+
+  echo "ERROR: downloaded archive did not contain a valid guild-os checkout." >&2
+  return 1
+}
+
+resolve_source_repo() {
+  local override="$1"
+
+  if [[ -n "$override" ]]; then
+    if _is_guild_os_checkout "$override"; then
+      (cd "$override" && pwd)
+      return 0
+    fi
+    echo "ERROR: --source-repo '$override' doesn't look like a guild-os checkout" >&2
+    echo "(expected both pyproject.toml and src/guild/ under it)." >&2
+    exit 1
+  fi
+
+  local dir="$SCRIPT_DIR"
+  while [[ "$dir" != "/" ]]; do
+    if _is_guild_os_checkout "$dir"; then
+      echo "$dir"
+      return 0
+    fi
+    dir="$(dirname "$dir")"
+  done
+
+  local cached
+  if cached="$(fetch_source_repo_cache)"; then
+    echo "$cached"
+    return 0
+  fi
+
+  echo "ERROR: could not find a guild-os checkout by walking up from $SCRIPT_DIR," >&2
+  echo "and the GitHub download above was declined, failed, or was skipped" >&2
+  echo "(looked for a directory containing both pyproject.toml and src/guild/)." >&2
+  echo "Pass --source-repo <path-to-guild-os-checkout> explicitly, or re-run to" >&2
+  echo "be asked about the download again (add --refresh-source-cache to force" >&2
+  echo "a fresh download instead of reusing $GUILD_OS_SOURCE_CACHE_DIR)." >&2
+  exit 1
+}
+
 # ─── Dry-run wrapper ─────────────────────────────────────────────────────────
 # Every side-effecting call in this script goes through run() so --dry-run
 # exercises the full control flow (prompts, manifest parsing, jq loops) and
 # prints the exact commands it would issue, without touching any harness.
+#
+# `</dev/null` is deliberate, not incidental: none of these commands (cp,
+# rsync, uv sync, <harness> mcp add, npx skills add) are meant to read
+# stdin — they're all driven by flags (--yes/-y) specifically so this script
+# can run them unattended. Confirmed the hard way: `npx skills add ...
+# --yes` still touches inherited stdin during its TUI, and when this
+# script's own stdin is a finite pipe (e.g. `printf 'y\n...' | ./setup...`)
+# with one line of slack left over after the interactive prompts above are
+# satisfied, that leftover line gets silently consumed by the first skill
+# install, starving every skill after it — no error, no exit-code failure,
+# just fewer skills installed than the manifest declares. Detaching stdin
+# here removes the whole class of "which npx tool reads how much of my
+# leftover input" bug, whether it happens today or is introduced by a
+# future manifest entry.
 run() {
   if [[ "$DRY_RUN" == true ]]; then
     echo "+ $*"
   else
-    "$@"
+    "$@" </dev/null
   fi
 }
 
@@ -30,7 +175,7 @@ run_in_dir() {
   if [[ "$DRY_RUN" == true ]]; then
     echo "+ (cd $dir && $*)"
   else
-    (cd "$dir" && "$@")
+    (cd "$dir" && "$@" </dev/null)
   fi
 }
 

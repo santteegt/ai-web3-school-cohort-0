@@ -29,6 +29,12 @@ logger = logging.getLogger(__name__)
 # Signing key from environment (secrets never live in config/networks.json)
 PRIVATE_KEY = os.getenv("PRIVATE_KEY", "")
 
+# submissions/tx_hashes.md, resolved relative to this file. Module-level (not
+# inline in _save_to_log) so tests can assert it resolves to guild-os root —
+# an earlier version used one extra `.parent` and silently wrote one
+# directory above the repo.
+SUBMISSIONS_LOG_PATH = Path(__file__).parent.parent.parent / "submissions" / "tx_hashes.md"
+
 # Guild contract ABI — minimal setDeliverableHash + getDeliverableHash
 # The guild contract (Moloch v3 DAO) stores hashes in its internal mapping.
 # We use a simple storage pattern: the hash is embedded in transaction calldata
@@ -197,7 +203,7 @@ def commit_hash(
 
 def _save_to_log(result: dict) -> None:
     """Append on-chain hash commitment to submissions/tx_hashes.md."""
-    log_path = Path(__file__).parent.parent.parent.parent / "submissions" / "tx_hashes.md"
+    log_path = SUBMISSIONS_LOG_PATH
     log_path.parent.mkdir(parents=True, exist_ok=True)
 
     # Read existing content or create header

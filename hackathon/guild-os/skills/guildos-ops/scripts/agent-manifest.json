@@ -27,12 +27,20 @@
     ],
     "mcp_servers": [
       {
-        "name": "guildtools",
+        "name": "guildtools_mcp",
         "kind": "mcp_stdio_local",
         "command": "uv",
         "args": ["run", "python", "-m", "src.guild.server"],
         "env": ["AGENT_WALLET_API_URL", "AGENT_WALLET_API_KEY", "AGENT_WALLET_WALLET_ID", "AGENT_WALLET_ADDRESS"],
-        "description": "GuildToolsServer (stdio) — guildtools_identity_register / guildtools_identity_read_profile. Each profile MUST get its own instance — never share a running process across profiles."
+        "description": "GuildToolsServer (stdio) — guildtools_identity_register / guildtools_identity_read_profile / bootstrap_agent_prompt prompt. Each profile MUST get its own instance — never share a running process across profiles."
+      },
+      {
+        "name": "moloch-agent-mcp",
+        "kind": "mcp_stdio_npx",
+        "command": "npx",
+        "args": ["-y", "--package", "@santteegt/moloch-agent", "moloch-agent-mcp"],
+        "env": ["RPC_URL"],
+        "description": "Moloch v3 / DAOhaus governance (both profiles) — 40 build-only tools (moloch_*, moloch_service_*). Never signs; every write tool returns an unsigned {to,value,data,chainId} for WalletProvider to sign. Base mainnet only (8453) — never pass CHAIN_ID or PRIVATE_KEY to this server. Paired with the moloch-agent skill (see shared.skills below), which is the preferred governance path over agentfightclub. Uses npx's --package long form, not -p: -p collides with Claude Code's own top-level -p/print-mode flag even after the -- separator (confirmed by a real `claude mcp add` failure — 'error: unknown option --transport' — when -p appeared anywhere in the trailing spawn args)."
       }
     ],
     "skills": [
@@ -42,6 +50,18 @@
         "source": "CoboGlobal/cobo-agentic-wallet",
         "skill_filter": "cobo-agentic-wallet",
         "description": "Both profiles register their own CAW wallet/identity — this skill's onboarding flow installs and configures the caw CLI."
+      },
+      {
+        "name": "moloch-skills",
+        "kind": "skill_external",
+        "source": "santteegt/moloch-skills#feat/refactor",
+        "description": "Installs three skills (moloch-agent, agentfightclub, meta-clawtel-launch) — both profiles need moloch-agent for DAO governance (paired with the moloch-agent-mcp server above); agentfightclub is the alternative ClawBank/managed-custody path, not the default."
+      },
+      {
+        "name": "guildos-ops",
+        "kind": "skill_local",
+        "source_path": "skills/guildos-ops",
+        "description": "GuildOS-authored: how to bootstrap an Orchestrator or Specialist instance using scripts/setup-agent-profile.sh, role-specific (see references/orchestrator.md / references/specialist.md)."
       }
     ],
     "known_cli_dependencies": [
@@ -50,6 +70,13 @@
         "kind": "cli_tool",
         "check_command": "caw --version",
         "covered_by_skill": "cobo-agentic-wallet"
+      },
+      {
+        "name": "moloch-agent",
+        "kind": "cli_tool",
+        "check_command": "moloch-agent --help",
+        "covered_by_skill": "moloch-skills",
+        "note": "Required by src/shared/agentfightclub.py at Python runtime (subprocess call, not agent-driven) — not by the agent itself, which prefers moloch-agent-mcp. Satisfied automatically since @santteegt/moloch-agent ships both the moloch-agent and moloch-agent-mcp bins."
       }
     ]
   },
@@ -63,7 +90,7 @@
       ],
       "mcp_servers": [
         {
-          "name": "guildos",
+          "name": "orchestrator_mcp",
           "kind": "mcp_stdio_local",
           "command": "uv",
           "args": ["run", "python", "-m", "src.orchestrator.server"],
@@ -83,22 +110,8 @@
           "description": "Receives proactive task/delivered + feedback/request from the Specialist. Not harness-registered as an MCP tool — a plain background HTTP process; see the 'Next steps' output for the run command."
         }
       ],
-      "skills": [
-        {
-          "name": "moloch-skills",
-          "kind": "skill_external",
-          "source": "santteegt/moloch-skills#feat/refactor",
-          "description": "Installs three skills covering moloch-agent CLI setup — needed for AgentFightClub launch/settle (src/shared/agentfightclub.py), Orchestrator-side only."
-        }
-      ],
-      "known_cli_dependencies": [
-        {
-          "name": "moloch-agent",
-          "kind": "cli_tool",
-          "check_command": "moloch-agent --help",
-          "covered_by_skill": "moloch-skills"
-        }
-      ]
+      "skills": [],
+      "known_cli_dependencies": []
     },
 
     "specialist": {

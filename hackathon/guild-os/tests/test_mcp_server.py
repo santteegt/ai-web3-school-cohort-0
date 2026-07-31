@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -31,6 +32,7 @@ from src.orchestrator.server import (
     guildos_task_invite,
     mcp,
 )
+from src.orchestrator.tools import ASSETS_DIR
 
 # ---------------------------------------------------------------------------
 # Server metadata
@@ -40,7 +42,15 @@ class TestMCPServerCreation:
     """Server boots and tool definitions are correct."""
 
     def test_server_name(self):
-        assert mcp.name == "guildos_mcp"
+        assert mcp.name == "orchestrator_mcp"
+
+    def test_assets_dir_resolves_to_guild_os_root(self):
+        """Regression: an earlier version used one extra `.parent` and
+        resolved ASSETS_DIR one directory above guild-os root, silently
+        breaking talent_query()'s cached-profile read (it always fell back
+        to the hardcoded default instead)."""
+        assert ASSETS_DIR == Path(__file__).parent.parent / "assets"
+        assert (ASSETS_DIR / "erc8004_specialist_profile.json").exists()
 
     @pytest.mark.asyncio
     async def test_tool_count(self):

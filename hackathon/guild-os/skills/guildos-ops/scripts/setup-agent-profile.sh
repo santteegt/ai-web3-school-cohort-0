@@ -3,9 +3,20 @@
 # Specialist) onto an already-running AI coding harness (Claude Code, Hermes
 # Agent, or OpenClaw) in a clean, isolated working directory.
 #
-# Usage: ./scripts/setup-agent-profile.sh [--profile orchestrator|specialist]
-#          [--harness claude-code|hermes|openclaw] [--workdir <path>] [--dry-run]
+# Usage: ./setup-agent-profile.sh [--profile orchestrator|specialist]
+#          [--harness claude-code|hermes|openclaw] [--workdir <path>]
+#          [--source-repo <path>] [--refresh-source-cache] [--dry-run]
 # All of the above may also be answered interactively if omitted.
+#
+# This script lives inside skills/guildos-ops/scripts/ — the guildos-ops
+# skill it ships with — so it can be installed standalone into any working
+# directory via `npx skills add`. When run from inside a guild-os checkout
+# (the common case), it finds that checkout on its own; when it's been
+# installed elsewhere with no local checkout nearby, it asks to download
+# hackathon/guild-os from GitHub into a local cache instead of failing
+# outright — pass --source-repo to point at a checkout explicitly, or
+# --refresh-source-cache to force a fresh download over a cached one. See
+# resolve_source_repo() in lib/common.sh.
 #
 # This script installs what's ALREADY BUILT in GuildOS (MCP servers, A2A
 # servers, onboarding skills) onto a harness that's already installed on this
@@ -21,7 +32,6 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 MANIFEST="$SCRIPT_DIR/agent-manifest.json"
 DRY_RUN=false
 
@@ -37,15 +47,18 @@ source "$SCRIPT_DIR/lib/harness-openclaw.sh"
 PROFILE=""
 HARNESS=""
 WORKDIR_ARG=""
+SOURCE_REPO_ARG=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --profile) PROFILE="$2"; shift 2 ;;
     --harness) HARNESS="$2"; shift 2 ;;
     --workdir) WORKDIR_ARG="$2"; shift 2 ;;
+    --source-repo) SOURCE_REPO_ARG="$2"; shift 2 ;;
+    --refresh-source-cache) REFRESH_SOURCE_CACHE=true; shift ;;
     --dry-run) DRY_RUN=true; shift ;;
     -h | --help)
-      echo "Usage: $0 [--profile orchestrator|specialist] [--harness claude-code|hermes|openclaw] [--workdir <path>] [--dry-run]"
+      echo "Usage: $0 [--profile orchestrator|specialist] [--harness claude-code|hermes|openclaw] [--workdir <path>] [--source-repo <path>] [--refresh-source-cache] [--dry-run]"
       exit 0
       ;;
     *)
@@ -54,6 +67,10 @@ while [[ $# -gt 0 ]]; do
       ;;
   esac
 done
+
+# Resolve the guild-os checkout to copy modules FROM — see resolve_source_repo()
+# in lib/common.sh for why this can't just be "$SCRIPT_DIR/.." anymore.
+REPO_ROOT="$(resolve_source_repo "$SOURCE_REPO_ARG")"
 
 # ─── 0. Bootstrap-level prerequisites (hardcoded, not manifest-driven) ───────
 # You can't jq-parse the manifest to discover you need jq.
@@ -215,7 +232,7 @@ while IFS= read -r a2a_json; do
 done < <(manifest_a2a_services "$PROFILE")
 
 if [[ "$PROFILE" == "orchestrator" ]]; then
-  echo "$((NEXT_STEP++)). The Orchestrator MCP server (guildos) is started BY your harness's"
+  echo "$((NEXT_STEP++)). The Orchestrator MCP server (orchestrator_mcp) is started BY your harness's"
   echo "   stdio MCP client, not run manually — it's already registered above."
   echo ""
 fi

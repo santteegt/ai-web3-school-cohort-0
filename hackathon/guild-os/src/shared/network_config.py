@@ -14,9 +14,12 @@ submission-evidence) and Base Sepolia (isolated component testing only).
 from __future__ import annotations
 
 import json
+import logging
 import os
 from functools import lru_cache
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 CONFIG_PATH = Path(__file__).parent.parent.parent / "config" / "networks.json"
 
@@ -71,15 +74,39 @@ def get_contract_address(name: str, chain_id: str | None = None) -> str:
 
 
 def get_rpc_url(chain_id: str | None = None) -> str:
-    """Build the RPC URL for the given (or active) network, injecting ALCHEMY_API_KEY.
+    """Build the RPC URL for the given (or active) network.
+
+    Resolution order (both are read from the environment, never hardcoded):
+        1. ``RPC_URL`` — used verbatim if set, overriding every network's
+           template. Meant for operators/tools (e.g. an external MCP server)
+           that expect a single explicit RPC URL rather than an Alchemy key.
+        2. ``ALCHEMY_API_KEY`` — substituted into the active network's
+           ``rpc_url_template`` from config/networks.json (original behavior).
 
     Raises:
-        RuntimeError: if ALCHEMY_API_KEY is not set.
+        RuntimeError: if neither RPC_URL nor ALCHEMY_API_KEY is set.
     """
-    network = get_network_config(chain_id)
+    cid = chain_id or get_chain_id()
+    network = get_network_config(cid)  # validates cid even when RPC_URL overrides it
+    override = os.getenv("RPC_URL", "")
+    if override:
+        if cid != DEFAULT_CHAIN_ID:
+            logger.warning(
+                "RPC_URL is set while CHAIN_ID=%s (not the Base default %s) — "
+                "RPC_URL overrides every network's rpc_url_template, so this "
+                "can silently point a %s-chain caller at the wrong RPC. Unset "
+                "RPC_URL or confirm it actually targets chain %s.",
+                cid,
+                DEFAULT_CHAIN_ID,
+                cid,
+                cid,
+            )
+        return override
     api_key = os.getenv("ALCHEMY_API_KEY", "")
     if not api_key:
-        raise RuntimeError("ALCHEMY_API_KEY env var not set — cannot build RPC URL")
+        raise RuntimeError(
+            "Neither RPC_URL nor ALCHEMY_API_KEY env var is set — cannot build RPC URL"
+        )
     return network["rpc_url_template"].format(ALCHEMY_API_KEY=api_key)
 
 
