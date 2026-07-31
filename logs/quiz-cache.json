@@ -177,7 +177,9 @@
     "hermes",
     "data-feed",
     "gas",
-    "liquidity"
+    "liquidity",
+    "source-traceability",
+    "trace"
   ],
   "reset_at": "2026-06-01T23:05:03.000Z"
 }
