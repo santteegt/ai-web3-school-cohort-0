@@ -19,6 +19,14 @@ description: How to bootstrap a GuildOS Orchestrator or Specialist agent instanc
 
 ---
 
+> **Bootstrapping from a completely fresh agent session** (nothing on disk
+> yet, this skill isn't installed either)? Don't start here — you can't read
+> this file until the skill that contains it is already installed. Use one
+> of the harness-specific kickoff prompts in [`assets/`](assets/) instead
+> (`BOOTSTRAP_PROMPT_CLAUDE_CODE.md`, `BOOTSTRAP_PROMPT_HERMES.md`,
+> `BOOTSTRAP_PROMPT_OPENCLAW.md`) — they cover installing `guildos-ops`
+> itself as their first step, then hand off to this file.
+
 ## Prerequisites
 
 `scripts/setup-agent-profile.sh` checks these itself and fails fast with an
@@ -43,10 +51,12 @@ non-interactive use; `--dry-run` prints every command it would run without
 executing anything. Run `--help` for the full flag list.
 
 **If this skill was installed into a working directory via `npx skills add`**
-(rather than run from inside the guild-os checkout directly), pass
-`--source-repo <path-to-guild-os-checkout>` — the script needs an actual
-guild-os repo to copy modules from, and can't infer one from a standalone
-install location.
+(rather than run from inside the guild-os checkout directly), the script
+still needs an actual guild-os repo to copy modules from. If you already
+have one checked out somewhere, pass `--source-repo <path>` to use it
+directly; otherwise it offers to download `hackathon/guild-os` from GitHub
+into a local cache and use that instead — see `resolve_source_repo()` in
+`scripts/lib/common.sh`.
 
 What it does, driven entirely by `scripts/agent-manifest.json` (add/remove a
 component there, never by editing the script): copies the profile's curated

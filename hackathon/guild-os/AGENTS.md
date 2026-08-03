@@ -53,6 +53,14 @@ checkout to copy modules from either way. Full usage: [`README.md`](README.md)
 adding a new MCP server, skill, or profile file, edit the manifest — never
 hardcode a new component into the script itself.
 
+**Bootstrapping a brand-new agent session with nothing on disk yet**
+(before `guildos-ops` is even installed)? Don't hand it `SKILL.md` directly
+— it can't read a file inside a skill it hasn't installed. Use the
+harness-specific kickoff prompt instead:
+[`skills/guildos-ops/assets/BOOTSTRAP_PROMPT_CLAUDE_CODE.md`](skills/guildos-ops/assets/BOOTSTRAP_PROMPT_CLAUDE_CODE.md),
+[`skills/guildos-ops/assets/BOOTSTRAP_PROMPT_HERMES.md`](skills/guildos-ops/assets/BOOTSTRAP_PROMPT_HERMES.md),
+or [`skills/guildos-ops/assets/BOOTSTRAP_PROMPT_OPENCLAW.md`](skills/guildos-ops/assets/BOOTSTRAP_PROMPT_OPENCLAW.md).
+
 ## Spec-Driven Development — Issue Templates
 
 GuildOS issues are not free-text tickets — they're the last link in a chain

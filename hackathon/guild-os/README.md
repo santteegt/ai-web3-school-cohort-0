@@ -217,7 +217,19 @@ real, including across separate machines.
 The script lives in `skills/guildos-ops/scripts/` — it ships as part of the
 [`guildos-ops`](skills/guildos-ops/SKILL.md) skill, so an agent can install
 it standalone into any working directory via `npx skills add`, not just run
-it from inside this checkout:
+it from inside this checkout. **Bootstrapping a brand-new agent session
+with nothing on disk yet?** Use the harness-specific kickoff prompt instead
+of starting here — paste
+[`skills/guildos-ops/assets/BOOTSTRAP_PROMPT_CLAUDE_CODE.md`](skills/guildos-ops/assets/BOOTSTRAP_PROMPT_CLAUDE_CODE.md),
+[`skills/guildos-ops/assets/BOOTSTRAP_PROMPT_HERMES.md`](skills/guildos-ops/assets/BOOTSTRAP_PROMPT_HERMES.md),
+or
+[`skills/guildos-ops/assets/BOOTSTRAP_PROMPT_OPENCLAW.md`](skills/guildos-ops/assets/BOOTSTRAP_PROMPT_OPENCLAW.md)
+as its first instruction — each covers installing `guildos-ops` itself
+(including the `--full-depth` flag it needs, since this repo has no root
+`SKILL.md` and `guildos-ops` lives 3 directories down) before handing off
+to the script below.
+
+If you're already inside this checkout:
 
 ```bash
 ./skills/guildos-ops/scripts/setup-agent-profile.sh
@@ -233,9 +245,11 @@ it from inside this checkout:
 ```
 
 **If running from a standalone `npx skills`-installed copy** (no guild-os
-checkout relative to the script anymore), add
-`--source-repo <path-to-guild-os-checkout>` — see
-`resolve_source_repo()` in `skills/guildos-ops/scripts/lib/common.sh`.
+checkout relative to the script anymore): pass
+`--source-repo <path-to-guild-os-checkout>` if you already have one, or let
+it offer to download `hackathon/guild-os` from GitHub into a local cache
+instead — see `resolve_source_repo()` in
+`skills/guildos-ops/scripts/lib/common.sh`.
 
 What it does, per the chosen profile:
 - Copies the curated module subset from this repo into the working directory
