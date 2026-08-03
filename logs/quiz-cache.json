@@ -183,7 +183,8 @@
     "dspy",
     "transaction-history",
     "direction-evaluation-matrix",
-    "decentralized-ai"
+    "decentralized-ai",
+    "agent-identity"
   ],
   "reset_at": "2026-06-01T23:05:03.000Z"
 }
