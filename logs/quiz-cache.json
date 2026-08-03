@@ -179,7 +179,11 @@
     "gas",
     "liquidity",
     "source-traceability",
-    "trace"
+    "trace",
+    "dspy",
+    "transaction-history",
+    "direction-evaluation-matrix",
+    "decentralized-ai"
   ],
   "reset_at": "2026-06-01T23:05:03.000Z"
 }
